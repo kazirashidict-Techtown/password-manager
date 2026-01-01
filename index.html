@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌟 Colorful AI Password Manager</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: 'Roboto', sans-serif;
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(135deg, #f093fb, #f5576c);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .container {
+    background: #fff;
+    padding: 25px;
+    border-radius: 15px;
+    width: 95%;
+    max-width: 550px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+  }
+  h2 {
+    text-align: center;
+    color: #333;
+    margin-bottom: 20px;
+  }
+  input, button {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0;
+    border-radius: 8px;
+    border: none;
+    box-sizing: border-box;
+    font-size: 14px;
+  }
+  input { border: 1px solid #ccc; }
+  button {
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+  }
+  button:hover { opacity: 0.85; }
+  .btn-green { background: #4CAF50; color: #fff; }
+  .btn-blue { background: #2196F3; color: #fff; }
+  .btn-red { background: #f44336; color: #fff; }
+  .btn-generate { background: linear-gradient(90deg, #ff6a00, #ee0979); color:#fff; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+  }
+  th, td {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+    font-size: 14px;
+  }
+  th { background: #f0f0f0; }
+  .strength {
+    font-weight: bold;
+    margin-bottom: 10px;
+  }
+  .strength.weak { color: #f44336; }
+  .strength.medium { color: #ff9800; }
+  .strength.strong { color: #4CAF50; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>🌈 Colorful AI Password Manager</h2>
+
+  <div id="master-screen">
+    <input type="password" id="master" placeholder="Enter Master Password">
+    <button class="btn-green" onclick="unlock()">Unlock</button>
+  </div>
+
+  <div id="app" style="display:none;">
+    <input id="site" placeholder="Website Name">
+    <input id="user" placeholder="Username">
+    <input type="password" id="pass" placeholder="Password" oninput="checkStrength()">
+    <div id="strength" class="strength"></div>
+
+    <button class="btn-generate" onclick="generate()">Generate Strong Password</button>
+    <button class="btn-green" onclick="save()">Save / Update</button>
+
+    <table>
+      <thead>
+        <tr><th>Site</th><th>Username</th><th>Password</th><th>Action</th></tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+<script>
+let key="", editIndex=null;
+
+function unlock(){
+  key=document.getElementById("master").value;
+  if(!key) return alert("Enter master password");
+  document.getElementById("master-screen").style.display="none";
+  document.getElementById("app").style.display="block";
+  display();
+}
+
+function checkStrength(){
+  const p=document.getElementById("pass").value;
+  const strengthEl=document.getElementById("strength");
+  let s="Weak", className="weak";
+  if(p.length>12 && /[A-Z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9]/.test(p)) {
+    s="Strong"; className="strong";
+  } else if(p.length>8) { s="Medium"; className="medium"; }
+  strengthEl.innerText="Strength: "+s;
+  strengthEl.className="strength "+className;
+}
+
+function generate(){
+  const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+";
+  let p="";
+  for(let i=0;i<16;i++) p+=chars[Math.floor(Math.random()*chars.length)];
+  document.getElementById("pass").value=p;
+  checkStrength();
+}
+
+function save(){
+  const siteEl=document.getElementById("site"), userEl=document.getElementById("user"), passEl=document.getElementById("pass");
+  let site=siteEl.value.trim(), user=userEl.value.trim(), pass=passEl.value.trim();
+  if(!site || !user || !pass) return alert("Fill all fields");
+  const data=JSON.parse(localStorage.getItem("vault")||"[]");
+  const enc=CryptoJS.AES.encrypt(pass,key).toString();
+  if(editIndex!==null){ data[editIndex]={site,user,pass:enc}; editIndex=null; }
+  else data.push({site,user,pass:enc});
+  localStorage.setItem("vault",JSON.stringify(data));
+  siteEl.value=userEl.value=passEl.value="";
+  display();
+}
+
+function display(){
+  const data=JSON.parse(localStorage.getItem("vault")||"[]");
+  const list=document.getElementById("list");
+  list.innerHTML="";
+  data.forEach((e,i)=>{
+    const dec=CryptoJS.AES.decrypt(e.pass,key).toString(CryptoJS.enc.Utf8);
+    list.innerHTML+=`
+      <tr>
+        <td>${e.site}</td>
+        <td>${e.user}</td>
+        <td>${dec}</td>
+        <td>
+          <button class="btn-blue" onclick="edit(${i})">Edit</button>
+          <button class="btn-red" onclick="del(${i})">Delete</button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+function edit(i){
+  const data=JSON.parse(localStorage.getItem("vault")||"[]");
+  const d=data[i];
+  document.getElementById("site").value=d.site;
+  document.getElementById("user").value=d.user;
+  document.getElementById("pass").value=CryptoJS.AES.decrypt(d.pass,key).toString(CryptoJS.enc.Utf8);
+  editIndex=i;
+}
+
+function del(i){
+  if(!confirm("Delete this password?")) return;
+  const data=JSON.parse(localStorage.getItem("vault")||"[]");
+  data.splice(i,1);
+  localStorage.setItem("vault",JSON.stringify(data));
+  display();
+}
+</script>
+</body>
+</html>
